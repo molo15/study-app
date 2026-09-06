@@ -104,7 +104,8 @@ class _MemorizeTabsPageState extends ConsumerState<MemorizeTabsPage> {
         title: Text(widget.title),
         centerTitle: true,
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(46 + 30),
+          // 52 = 旋钮 LiquidGlass 44 + 间距 8（旋钮内容 36.4 需 ≥44 高度，38 会裁掉文字底部）
+          preferredSize: const Size.fromHeight(52 + 30),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -115,7 +116,9 @@ class _MemorizeTabsPageState extends ConsumerState<MemorizeTabsPage> {
                   borderRadius: BorderRadius.circular(IOSRadius.pill),
                   showShadow: false,
                   padding: const EdgeInsets.all(3),
-                  height: 38,
+                  // 44：内容（segment 上下 14 + callout 文字 22.4 ≈ 36.4）+ 余量；
+                  // 38 时底部溢出 4.4px，知识点卡/题目背诵文字被截框裁掉
+                  height: 44,
                   child: Row(
                     children: [
                       _Segment(
