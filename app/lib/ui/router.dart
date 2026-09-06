@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -37,12 +38,14 @@ final appRouter = GoRouter(
         GoRoute(
           path: 'bank/:bankId',
           pageBuilder: (_, s) => IOSCustomPage(
+            key: ValueKey(s.uri.path), // 区分不同路由页，避免 Navigator 原地更新
             child: BankPage(bankId: s.pathParameters['bankId']!),
           ),
           routes: [
             GoRoute(
               path: 'chapters',
               pageBuilder: (_, s) => IOSCustomPage(
+                key: ValueKey(s.uri.path), // 区分不同路由页，避免 Navigator 原地更新
                 child: ChapterOverviewListPage(
                   bankId: s.pathParameters['bankId']!,
                 ),
@@ -51,6 +54,7 @@ final appRouter = GoRouter(
             GoRoute(
               path: 'chapter/:chapterId',
               pageBuilder: (_, s) => IOSCustomPage(
+                key: ValueKey(s.uri.path), // 区分不同路由页，避免 Navigator 原地更新
                 child: ChapterOverviewPage(
                   bankId: s.pathParameters['bankId']!,
                   // chapter 参数即章名（String）；go_router 已自动解码 path 参数，
@@ -64,6 +68,7 @@ final appRouter = GoRouter(
         GoRoute(
           path: 'mock',
           pageBuilder: (_, s) => IOSCustomPage(
+            key: ValueKey(s.uri.path), // 区分不同路由页，避免 Navigator 原地更新
             child: MockExamListPage(
               bankId: s.uri.queryParameters['bank'],
             ),
@@ -72,6 +77,7 @@ final appRouter = GoRouter(
         GoRoute(
           path: 'wrongbook',
           pageBuilder: (_, s) => IOSCustomPage(
+            key: ValueKey(s.uri.path), // 区分不同路由页，避免 Navigator 原地更新
             child: WrongBookPage(
               bankId: s.uri.queryParameters['bank'],
             ),
@@ -80,6 +86,7 @@ final appRouter = GoRouter(
         GoRoute(
           path: 'me/questions/:bankId',
           pageBuilder: (_, s) => IOSCustomPage(
+            key: ValueKey(s.uri.path), // 区分不同路由页，避免 Navigator 原地更新
             child: QuestionManageDeepLinkPage(
               bankId: s.pathParameters['bankId']!,
             ),
@@ -129,7 +136,7 @@ class _QuestionManageDeepLinkPageState
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(child: CupertinoActivityIndicator()),
           );
         }
         return QuestionManagePage(

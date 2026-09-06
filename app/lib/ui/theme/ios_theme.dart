@@ -1,4 +1,4 @@
-/// V3 iOS 风格主题（lightTheme / darkTheme）
+﻿/// V3 iOS 风格主题（lightTheme / darkTheme）
 ///
 /// 基于 ThemeData 但去 Material 化：
 /// - splashFactory: NoSplash.splashFactory（彻底去除水波纹）
@@ -39,6 +39,7 @@ ThemeData buildIOSLightTheme() {
     useMaterial3: true,
     brightness: Brightness.light,
     fontFamily: _kFontFamily,
+    fontFamilyFallback: const ['NotoSansSC'],
     scaffoldBackgroundColor: colors.bg,
 
     // 彻底去除 Material 水波纹
@@ -291,6 +292,7 @@ ThemeData buildIOSDarkTheme() {
     useMaterial3: true,
     brightness: Brightness.dark,
     fontFamily: _kFontFamily,
+    fontFamilyFallback: const ['NotoSansSC'],
     scaffoldBackgroundColor: colors.bg,
 
     // 彻底去除 Material 水波纹
@@ -516,7 +518,7 @@ ThemeData buildIOSDarkTheme() {
 // ============================================================
 
 TextTheme _buildTextTheme(Color text, Color text2, Color text3) {
-  return TextTheme(
+  final base = TextTheme(
     // 大标题 34 bold
     displayLarge: IOSTypography.largeTitle(color: text),
     // 标题1 28 bold
@@ -538,6 +540,13 @@ TextTheme _buildTextTheme(Color text, Color text2, Color text3) {
     labelLarge: IOSTypography.callout(color: text),
     labelMedium: IOSTypography.caption1(color: text2),
     labelSmall: IOSTypography.caption2(color: text3),
+  );
+  // web 端 Material 组件按钮（FilledButton/TextButton 等）的文字走 textTheme，
+  // 此处样式若不带 fontFamily 则不会回退 NotoSansSC，而会回退到被墙的引擎
+  // 默认字体，导致按钮文字整体不可见——显式补齐字体族与回退链。
+  return base.apply(
+    fontFamily: _kFontFamily,
+    fontFamilyFallback: const ['NotoSansSC'],
   );
 }
 

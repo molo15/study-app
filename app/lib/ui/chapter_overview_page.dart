@@ -187,11 +187,10 @@ class _ChapterOverviewPageState extends ConsumerState<ChapterOverviewPage> {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        title: Hero(
-          tag: 'chapter-title:${widget.bankId}:${widget.chapter}',
-          child: Text(widget.chapter,
-              style: IOSTypography.title2(color: colors.text)),
-        ),
+        // 不用 Hero：go_router 嵌套栈下与 BankPage 章节行的同 tag Hero
+        // 同时挂载，会令自定义转场在 web 端挂起（URL 变化但画面冻结）
+        title: Text(widget.chapter,
+            style: IOSTypography.title2(color: colors.text)),
         leading: const BackButton(color: IOSSystemColors.blue),
       ),
       body: _loading

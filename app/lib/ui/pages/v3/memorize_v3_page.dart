@@ -66,7 +66,9 @@ class MemorizeV3PageState extends ConsumerState<MemorizeV3Page> {
     // context.go('/bank/xx/chapter/xx') 混用，go_router 在栈底重建 BankPage+Chapter 两层，
     // 叠加 push 层形成"看似一层、实际多层"（右滑需多次返回）。
     // 改为统一走 go_router 嵌套路由，栈 = RootPage → BankPage → 章节列表 → 章节概览。
-    context.go('/bank/${bank.bankId}/chapters');
+    // push 而非 go：返回层级与进入路径一致（概览列表返回 = 背题 tab），
+    // 避免 go 按声明式层级插入书名页（BankPage）导致返回跳到书名页
+    context.push('/bank/${bank.bankId}/chapters');
   }
 
   @override

@@ -5,14 +5,20 @@
 /// 本类扩展手势识别区域到全屏（或至少 90% 屏幕宽度），实现 iOS 17+ 风格的
 /// 全屏交互式返回。
 ///
-/// 阶段1实现：定义 IOSPageRoute 类骨架和接口，继承 CupertinoPageRoute
-/// 保持标准 iOS 右滑入转场。全屏手势识别区域通过 _FullScreenBackGestureDetector
-/// 包裹实现，使用 HorizontalDragGestureRecognizer 在全屏区域监听拖动手势。
+/// 实现方式（与 Flutter 内置 _CupertinoBackGestureController 同构）：
+/// - 禁用 CupertinoPageRoute 内置左边缘手势（[popGestureEnabled] = false），
+///   避免与自定义手势在竞技场冲突；
+/// - 自定义手势识别区域（左侧 [gestureWidthRatio] 比例屏宽）；
+/// - 拖拽时直接驱动路由的 controller.value（标准 Cupertino 转场跟手进行，
+///   当前页右移的同时露出并恢复【真实下层页面】，不再用黑色遮罩模拟压暗）；
+/// - 松手按进度/速度决定 controller.reverse（pop）或 forward（回弹）。
 ///
-/// 手势冲突处理（阶段4完善细节）：
-/// - 与 ListView 水平滚动冲突：通过 gestureWidthRatio 控制识别区域
-/// - 与滑动删除冲突：Dismissible 在其 item 区域优先消费
-/// - 与选项卡切换冲突：TabBarView 通过 dragStartBehavior 控制
+/// 历史问题修复（界面切换黑幕/灰幕）：
+/// 旧实现拖拽时用 Transform.translate 手动位移、并在 Stack 底层垫一层
+/// `ColoredBox(black alpha 0.35*progress)` 模拟下层压暗，导致：
+/// 1. 拖拽露出的是纯黑层而非真实下层页面（"返回一层黑幕"）；
+/// 2. 松手 pop 后标准转场与手动 Transform.translate 双重位移、黑层残留，
+///    快速滑动时多层叠加呈灰幕。现改为直接驱动 controller，问题根除。
 ///
 /// 用法：
 /// ```dart
@@ -22,6 +28,12 @@ library;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
+
+/// 统一页面 push 转场时长（慢档）：400ms 正向 / 350ms 返回。
+/// 集中定义，AppPageRoute 与 go_router 的 IOSCustomPage 共用，保证全 App
+/// 页面切换动效时长一致（修复：go_router 二级页返回 400ms 与其他页 350ms 不一致）。
+const Duration routeDuration = Duration(milliseconds: 400);
+const Duration routeReverseDuration = Duration(milliseconds: 350);
 
 /// 全屏滑动返回 PageRoute
 ///
@@ -34,13 +46,78 @@ class IOSPageRoute<T> extends CupertinoPageRoute<T> {
     super.maintainState = true,
     super.fullscreenDialog = false,
     this.gestureWidthRatio = 0.4,
+    this.transitionDurationOverride,
+    this.reverseTransitionDurationOverride,
   });
+
+  /// 禁用 CupertinoPageRoute 内置的左边缘返回手势（_CupertinoBackGestureController），
+  /// 避免与 _FullScreenBackGestureDetector 的自定义全屏手势在竞技场中冲突。
+  @override
+  bool get popGestureEnabled => false;
 
   /// 手势识别区域占屏幕宽度的比例
   /// - 0.4 = 左侧 40% 屏宽（默认：兼顾"非边缘右滑"与页面内部横向交互）
   /// - 0.9 = 90% 屏幕宽度
   /// - 0.1 = iOS 默认（约 40pt 左边缘）
   final double gestureWidthRatio;
+
+  /// 转场时长覆盖（null = Cupertino 默认 400ms）
+  final Duration? transitionDurationOverride;
+
+  /// 返回转场时长覆盖（null = Cupertino 默认 400ms）
+  final Duration? reverseTransitionDurationOverride;
+
+  /// 转场时长：未显式指定时用 Cupertino 默认（400ms）。
+  @override
+  Duration get transitionDuration =>
+      transitionDurationOverride ?? super.transitionDuration;
+
+  /// 返回转场时长：未显式指定时用 Cupertino 默认（400ms）。
+  @override
+  Duration get reverseTransitionDuration =>
+      reverseTransitionDurationOverride ?? super.reverseTransitionDuration;
+
+  // ============================================================
+  // 全屏手势 → 路由动画控制器驱动（同构系统内置交互式返回）
+  // ============================================================
+
+  /// 手势接管瞬间：通知 Navigator 用户开始手势（暂停 Hero 等共享元素动画）。
+  void beginBackGesture() => navigator?.didStartUserGesture();
+
+  /// 拖拽更新：[fraction] = 本次水平增量 / 屏宽（右滑为正，动画值减小，
+  /// 当前页跟手右移、下层页同步恢复）。
+  void updateBackGesture(double fraction) {
+    final c = controller;
+    if (c == null) return;
+    c.value = (c.value - fraction).clamp(0.0, 1.0);
+  }
+
+  /// 当前路由动画进度（1=完全覆盖屏幕，0=完全移出）。
+  double get backGestureProgress => controller?.value ?? 1.0;
+
+  /// 手势结束：进度过半或快速右滑则 pop，否则 forward 回弹到原位。
+  /// 返回 true 表示执行了 pop。
+  bool endBackGesture({
+    required double velocity,
+    required double velocityThreshold,
+  }) {
+    final c = controller;
+    navigator?.didStopUserGesture();
+    if (c == null) return false;
+    if (c.value <= 0.5 || velocity > velocityThreshold) {
+      // controller 反向到 0 后 TransitionRoute 会自动 didPop 移除路由
+      navigator?.pop();
+      return true;
+    }
+    c.forward();
+    return false;
+  }
+
+  /// 手势取消/未超阈：结束手势通知并回弹到原位。
+  void cancelBackGesture() {
+    navigator?.didStopUserGesture();
+    controller?.forward();
+  }
 
   @override
   Widget buildTransitions(
@@ -49,7 +126,8 @@ class IOSPageRoute<T> extends CupertinoPageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    // 标准 iOS 页面切换效果（右滑入 + 下层缩放/淡出）
+    // 标准 iOS 页面切换效果（右滑入 + 下层缩放/淡出）。
+    // 手势拖拽时直接驱动 controller，该标准转场会跟手渲染真实下层页面。
     final transitions =
         super.buildTransitions(context, animation, secondaryAnimation, child);
 
@@ -58,7 +136,7 @@ class IOSPageRoute<T> extends CupertinoPageRoute<T> {
       return transitions;
     }
 
-    // 用全屏手势检测器包裹
+    // 用全屏手势检测器包裹（仅负责识别手势并驱动 controller，不再做位移/遮罩）
     return LayoutBuilder(
       builder: (context, constraints) {
         final gestureWidth = constraints.maxWidth * gestureWidthRatio;
@@ -75,11 +153,7 @@ class IOSPageRoute<T> extends CupertinoPageRoute<T> {
 /// 全屏返回手势检测器
 ///
 /// 在屏幕左侧 [gestureWidth] 区域内监听水平拖动手势，
-/// 触发时调用 route 的 pop 手势控制器。
-///
-/// 注意：CupertinoPageRoute 内部的 _CupertinoBackGestureController 是私有类，
-/// 无法直接实例化。阶段1通过监听手势并调用 Navigator.maybePop 实现基础返回，
-/// 阶段4将通过复制 CupertinoPageRoute 的手势控制器实现交互式拖拽返回。
+/// 触发时直接驱动 route 的动画控制器（标准 Cupertino 转场跟手）。
 class _FullScreenBackGestureDetector<T> extends StatefulWidget {
   const _FullScreenBackGestureDetector({
     required this.gestureWidth,
@@ -97,19 +171,17 @@ class _FullScreenBackGestureDetector<T> extends StatefulWidget {
 }
 
 class _FullScreenBackGestureDetectorState<T>
-    extends State<_FullScreenBackGestureDetector<T>>
-    with TickerProviderStateMixin {
+    extends State<_FullScreenBackGestureDetector<T>> {
   late final HorizontalDragGestureRecognizer _recognizer;
   bool _isBackGesture = false; // 方向锁定后接管（规避横向滚动冲突）
-  double _dragOffset = 0; // 当前右移距离
-  AnimationController? _snap; // 未超阈回弹动画
 
   /// 接管返回手势所需的最小右移距离（pt），避免误触
   static const double _lockThreshold = 12;
   /// 右滑速度阈值（pt/s）
   static const double _velocityThreshold = 300;
-  /// 松手时决定是否 pop 的位移阈值（相对屏幕宽度比例）
-  static const double _popRatio = 0.25;
+
+  /// 方向锁定阶段累计的右移距离
+  double _accumulatedDx = 0;
 
   @override
   void initState() {
@@ -123,7 +195,6 @@ class _FullScreenBackGestureDetectorState<T>
 
   @override
   void dispose() {
-    _snap?.dispose();
     _recognizer.dispose();
     super.dispose();
   }
@@ -131,15 +202,14 @@ class _FullScreenBackGestureDetectorState<T>
   void _handleDragStart(DragStartDetails details) {
     // 弹窗/对话框（modal barrier）在场时禁用手势：bottom sheet 等 overlay 会盖住当前路由，
     // 此时右滑应作用于弹窗自身的关闭手势，而非页面返回。
-    if (!widget.route.isCurrent || widget.route.animation?.status != AnimationStatus.completed) {
+    if (!widget.route.isCurrent ||
+        widget.route.animation?.status != AnimationStatus.completed) {
       _isBackGesture = false;
-      _dragOffset = 0;
+      _accumulatedDx = 0;
       return;
     }
     _isBackGesture = false;
-    _dragOffset = 0;
-    _snap?.dispose();
-    _snap = null;
+    _accumulatedDx = 0;
   }
 
   void _handleDragUpdate(DragUpdateDetails details) {
@@ -147,76 +217,45 @@ class _FullScreenBackGestureDetectorState<T>
     if (!_isBackGesture) {
       // 方向锁定：左滑透传给内部横向滚动；右滑超阈值才接管为返回手势
       if (delta < 0) return;
-      _dragOffset += delta;
-      if (_dragOffset > _lockThreshold) {
-        _isBackGesture = true;
-        setState(() {});
-      }
-      return;
+      _accumulatedDx += delta;
+      if (_accumulatedDx <= _lockThreshold) return;
+      _isBackGesture = true;
+      // 接管瞬间通知 Navigator 用户手势开始（与系统内置手势时机一致）
+      widget.route.beginBackGesture();
     }
-    _dragOffset += delta;
-    if (_dragOffset < 0) _dragOffset = 0;
-    setState(() {});
+    final width = MediaQuery.of(context).size.width;
+    if (width <= 0) return;
+    // 直接驱动路由动画：标准 Cupertino 转场跟手右移并露出真实下层页面
+    widget.route.updateBackGesture(delta / width);
   }
 
   void _handleDragEnd(DragEndDetails details) {
     if (!_isBackGesture) return;
-    final v = details.primaryVelocity ?? 0;
-    final width = MediaQuery.of(context).size.width;
-    final threshold = width * _popRatio;
-    if (v > _velocityThreshold || _dragOffset > threshold) {
-      Navigator.of(context).pop();
-      return;
-    }
-    // 未超阈：回弹到原位
-    final from = _dragOffset;
-    _snap = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 180),
+    widget.route.endBackGesture(
+      velocity: details.primaryVelocity ?? 0,
+      velocityThreshold: _velocityThreshold,
     );
-    _snap!.addListener(() {
-      if (mounted) {
-        setState(() => _dragOffset = from * (1 - _snap!.value));
-      }
-    });
-    _snap!.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _snap?.dispose();
-        _snap = null;
-        if (mounted) setState(() => _dragOffset = 0);
-      }
-    });
-    _snap!.forward();
+    _isBackGesture = false;
+    _accumulatedDx = 0;
   }
 
   void _handleDragCancel() {
+    if (_isBackGesture) {
+      widget.route.cancelBackGesture();
+    }
     _isBackGesture = false;
-    _dragOffset = 0;
-    _snap?.dispose();
-    _snap = null;
-    if (mounted) setState(() {});
+    _accumulatedDx = 0;
   }
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    final progress = width == 0
-        ? 0.0
-        : (_dragOffset / (width * 0.4)).clamp(0.0, 1.0);
+    // child 即 super.buildTransitions 的标准 Cupertino 转场，它会监听
+    // route.controller 自动完成位移与下层页面渲染，因此这里【不再】垫黑色
+    // 压暗层、【不再】用 Transform.translate 手动位移——拖拽全程看到的都是
+    // 真实下层页面，从根本上消除返回黑幕/快速滑动灰幕。
     return Stack(
       children: [
-        // 下层渐显：右侧露出暗色底（模拟下层页面压暗，随拖拽加深）
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ColoredBox(
-              color: CupertinoColors.black.withValues(alpha: 0.35 * progress),
-            ),
-          ),
-        ),
-        Transform.translate(
-          offset: Offset(_dragOffset, 0),
-          child: widget.child,
-        ),
+        widget.child,
         // 全屏手势识别区域：从左边缘延伸到 gestureWidth
         Positioned(
           left: 0,
@@ -263,6 +302,8 @@ class IOSCustomPage<T> extends Page<T> {
   const IOSCustomPage({
     required this.child,
     this.gestureWidthRatio = 0.4,
+    this.transitionDurationOverride = routeDuration,
+    this.reverseTransitionDurationOverride = routeReverseDuration,
     super.key,
     super.name,
     super.arguments,
@@ -271,12 +312,18 @@ class IOSCustomPage<T> extends Page<T> {
   final Widget child;
   final double gestureWidthRatio;
 
+  /// 与 AppPageRoute 一致的慢速档（400ms / 350ms），保证全 App 转场时长统一。
+  final Duration? transitionDurationOverride;
+  final Duration? reverseTransitionDurationOverride;
+
   @override
   Route<T> createRoute(BuildContext context) {
     return IOSPageRoute<T>(
       builder: (_) => child,
       settings: this,
       gestureWidthRatio: gestureWidthRatio,
+      transitionDurationOverride: transitionDurationOverride,
+      reverseTransitionDurationOverride: reverseTransitionDurationOverride,
     );
   }
 }

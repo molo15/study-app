@@ -7,13 +7,15 @@
 ///   未掌握的进入时优先推送；全部掌握后提供「重新开始」。
 library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'widgets/app_card.dart';
+import 'widgets/ios_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/quiz_repository.dart';
 import '../models/models.dart';
 import 'glass_app_bar.dart';
+import 'theme/ios_tokens.dart';
 
 class MemorizePage extends ConsumerStatefulWidget {
   const MemorizePage({
@@ -199,7 +201,7 @@ class _MemorizePageState extends ConsumerState<MemorizePage> {
     final theme = Theme.of(context);
     final Widget body;
     if (_loading) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const Center(child: CupertinoActivityIndicator());
     } else {
       body = _finished ? _buildSummary(theme) : _buildCard(theme);
     }
@@ -226,13 +228,9 @@ class _MemorizePageState extends ConsumerState<MemorizePage> {
         Row(
           children: [
             Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: total == 0 ? 0 : masteredNow / total,
-                  minHeight: 6,
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                ),
+              child: _V3ProgressBar(
+                value: total == 0 ? 0 : masteredNow / total,
+                height: 6,
               ),
             ),
             const SizedBox(width: 10),
@@ -253,8 +251,8 @@ class _MemorizePageState extends ConsumerState<MemorizePage> {
             ),
           ),
         const SizedBox(height: 12),
-        // 题干卡
-        AppCard(padding: EdgeInsets.zero, margin: const EdgeInsets.symmetric(vertical: 6), 
+        // 题干卡（不透明卡片：避免玻璃卡在深色 FrostBackground 亮斑上泛白影）
+        IOSCard(padding: EdgeInsets.zero, margin: const EdgeInsets.symmetric(vertical: 6), 
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -348,7 +346,7 @@ class _MemorizePageState extends ConsumerState<MemorizePage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 96),
       children: [
-        AppCard(padding: EdgeInsets.zero, margin: const EdgeInsets.symmetric(vertical: 6), 
+        IOSCard(padding: EdgeInsets.zero, margin: const EdgeInsets.symmetric(vertical: 6),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -373,14 +371,7 @@ class _MemorizePageState extends ConsumerState<MemorizePage> {
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: ratio,
-                    minHeight: 8,
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  ),
-                ),
+                _V3ProgressBar(value: ratio, height: 8),
                 if (_allMastered) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -404,7 +395,7 @@ class _MemorizePageState extends ConsumerState<MemorizePage> {
           ),
           const SizedBox(height: 8),
           for (final q in _notYet.take(50))
-            AppCard(padding: EdgeInsets.zero, margin: EdgeInsets.zero,
+            IOSCard(padding: EdgeInsets.zero, margin: EdgeInsets.zero,
               child: ListTile(
                 dense: true,
                 leading: _TypeChip(type: q.type),
@@ -598,6 +589,39 @@ class _ExplanationCard extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// V3 风格进度条：替代 Material LinearProgressIndicator
+/// （照 memorize_tabs_page 标杆，走 IOSColors 令牌，无 Material 组件）
+class _V3ProgressBar extends StatelessWidget {
+  const _V3ProgressBar({required this.value, this.height = 6});
+
+  /// 进度 0.0 ~ 1.0
+  final double value;
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = IOSColors.of(context);
+    final progress = value.clamp(0.0, 1.0).toDouble();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(IOSRadius.pill),
+      child: SizedBox(
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(color: colors.fill2),
+            FractionallySizedBox(
+              widthFactor: progress,
+              child: Container(color: colors.primary),
+            ),
+          ],
+        ),
       ),
     );
   }

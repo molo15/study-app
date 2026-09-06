@@ -63,7 +63,9 @@ class _ChapterOverviewListPageState
   }
 
   void _openChapter(ChapterOverview ov) {
-    context.go('/bank/${widget.bankId}/chapter/${Uri.encodeComponent(ov.chapter)}');
+    // push 而非 go：保住「概览列表 → 章节详情」的返回层级
+    //（go 按声明式层级重建栈，会把列表页替换掉，返回时直接跳到书名页）
+    context.push('/bank/${widget.bankId}/chapter/${Uri.encodeComponent(ov.chapter)}');
   }
 
   @override

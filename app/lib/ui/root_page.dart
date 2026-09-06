@@ -6,7 +6,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/quiz_repository.dart';
@@ -60,29 +59,14 @@ class _RootPageState extends ConsumerState<RootPage> {
       debugPrint('自动存档启动失败: $e');
     }
   }
-  /// 监听页面滚动：手指上滑（浏览下文）隐藏底栏，下滑（回上文）/回到顶部显示。
+  /// 底栏常驻（设计要求：不随滚动隐藏）。
   ///
-  /// 用 UserScrollNotification.direction 判断手势方向，比 scrollDelta 稳：
-  /// 不受 iOS BouncingScrollPhysics 惯性回弹的反向 delta 干扰。
+  /// 历史实现曾按滚动方向隐藏/显示底栏（上滑隐藏、下滑显示），
+  /// 按最新设计规范底栏为常驻元素，此回调仅保留管道（返回 false 不拦截），
+  /// `_navVisible` 恒为 true，滚动不再影响底栏可见性。
   bool _onScroll(ScrollNotification notification) {
-    final metrics = notification.metrics;
-    if (metrics.minScrollExtent == metrics.maxScrollExtent) {
-      if (!_navVisible) setState(() => _navVisible = true);
-      return false;
-    }
-    if (metrics.pixels <= metrics.minScrollExtent + 2) {
-      if (!_navVisible) setState(() => _navVisible = true);
-      return false;
-    }
-    if (notification is UserScrollNotification) {
-      switch (notification.direction) {
-        case ScrollDirection.reverse:
-          if (_navVisible) setState(() => _navVisible = false);
-        case ScrollDirection.forward:
-          if (!_navVisible) setState(() => _navVisible = true);
-        case ScrollDirection.idle:
-          break;
-      }
+    if (!_navVisible) {
+      setState(() => _navVisible = true);
     }
     return false;
   }

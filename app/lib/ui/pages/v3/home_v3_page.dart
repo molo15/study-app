@@ -554,7 +554,9 @@ class HomeV3PageState extends ConsumerState<HomeV3Page> {
       ],
     );
     if (picked != null && mounted) {
-      context.go('/bank/$picked');
+      // push 章节知识概览：与背题 tab 科目点击行为统一（返回回首页），
+      // 不要进题库页（BankPage）
+      context.push('/bank/$picked/chapters');
     }
   }
 }

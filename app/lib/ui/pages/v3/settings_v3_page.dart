@@ -28,9 +28,9 @@ import '../../theme/ios_tokens.dart';
 import '../../theme_controller.dart';
 import '../../widgets/ios_button.dart';
 import '../../widgets/ios_list_group.dart';
+import '../../widgets/ios_popover.dart';
 import '../../theme/ios_page_route.dart';
 import 'bank_manage_v3_page.dart';
-import '../../widgets/ios_action_sheet.dart';
 import '../../widgets/ios_switch.dart';
 
 class SettingsV3Page extends ConsumerStatefulWidget {
@@ -47,6 +47,18 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
   bool _doubtEnabled = true;
   int _bankCount = 0;
   int _streak = 0;
+
+  /// 深色模式行的锚点（popover 从此处生长/缩回）
+  final _themeAnchorKey = GlobalKey();
+
+  /// 各设置行锚点（popover 从此处生长/缩回）
+  final _examDateKey = GlobalKey();
+  final _dailyGoalKey = GlobalKey();
+  final _memorizeModeKey = GlobalKey();
+  final _importKey = GlobalKey();
+  final _helpKey = GlobalKey();
+  final _feedbackKey = GlobalKey();
+  final _aboutKey = GlobalKey();
 
   @override
   void initState() {
@@ -111,49 +123,53 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
     await ref.read(themeControllerProvider.notifier).apply(config);
   }
 
-  void _pickThemePreference(IOSColorScheme colors) async {
+  void _pickThemePreference(BuildContext anchor) async {
     final config = await ref.read(themeControllerProvider.future);
-    if (!mounted) return;
+    if (!mounted || !anchor.mounted) return;
     final current = config.themePreference;
-    final picked = await showIOSActionSheet<ThemePreference>(
+    // V3 锚点原位弹出：面板从「深色模式」行位置生长展开，关闭缩回原位
+    final picked = await showIOSPopoverSheet<ThemePreference>(
       context: context,
+      anchorContext: anchor,
       title: '深色模式',
       selectedValue: current,
       items: const [
-        IOSActionItem(
+        IOSPopoverItem(
           value: ThemePreference.system,
           title: '跟随系统',
           subtitle: '自动匹配系统深色模式',
         ),
-        IOSActionItem(
+        IOSPopoverItem(
           value: ThemePreference.light,
           title: '浅色',
           subtitle: '始终使用浅色外观',
         ),
-        IOSActionItem(
+        IOSPopoverItem(
           value: ThemePreference.dark,
           title: '深色',
           subtitle: '始终使用深色外观',
         ),
       ],
     );
+    debugPrint('[theme] picked= current=');
     if (picked == null || picked == current || !mounted) return;
     await _saveTheme(config.copyWith(themePreference: picked));
   }
 
-  void _pickExamDate(IOSColorScheme colors) async {
+  void _pickExamDate(BuildContext anchor) async {
     final repo = await ref.read(quizRepositoryProvider);
-    if (!mounted) return;
+    if (!mounted || !anchor.mounted) return;
     final now = DateTime.now();
     var picked = now;
     final init = _goal.examDate;
     final parsed = init == null ? null : DateTime.tryParse(init);
     if (parsed != null) picked = parsed;
     final schoolController = TextEditingController(text: _goal.school ?? '');
-    await showIOSModalSheet<void>(
+    await showIOSPopover<void>(
       context: context,
-      builder: (sheetCtx) {
-        final sheetColors = IOSColors.of(sheetCtx);
+      anchorContext: anchor,
+      builder: (popCtx, close) {
+        final sheetColors = IOSColors.of(popCtx);
         return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -202,7 +218,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
                       child: IOSButton(
                         type: IOSButtonType.text,
                         label: '取消',
-                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                        onPressed: () => close(null),
                       ),
                     ),
                     const SizedBox(width: IOSSpacing.s8),
@@ -212,7 +228,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
                         label: '保存',
                         onPressed: () async {
                           final date = picked;
-                          Navigator.of(sheetCtx).pop();
+                          close(null);
                           final goal = StudyGoal(
                             examDate:
                                 '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
@@ -238,14 +254,15 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
   }
 
   /// 每日目标编辑面板：启用开关 + 每日新题/复习步进器（步长 10，0~200）
-  void _pickDailyGoal(IOSColorScheme colors) async {
+  void _pickDailyGoal(BuildContext anchor) async {
     var enabled = _goal.enabled;
     var dailyNew = _goal.dailyNew;
     var dailyReview = _goal.dailyReview;
-    await showIOSModalSheet<void>(
+    await showIOSPopover<void>(
       context: context,
-      builder: (sheetCtx) {
-        final sheetColors = IOSColors.of(sheetCtx);
+      anchorContext: anchor,
+      builder: (popCtx, close) {
+        final sheetColors = IOSColors.of(popCtx);
         return StatefulBuilder(
           builder: (ctx, setSheet) => Column(
               mainAxisSize: MainAxisSize.min,
@@ -300,7 +317,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
                         child: IOSButton(
                           type: IOSButtonType.text,
                           label: '取消',
-                          onPressed: () => Navigator.of(ctx).pop(),
+                          onPressed: () => close(null),
                         ),
                       ),
                       const SizedBox(width: IOSSpacing.s8),
@@ -321,7 +338,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
                             await repo.setStudyGoal(goal);
                             if (!mounted) return;
                             setState(() => _goal = goal);
-                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            close(null);
                           },
                         ),
                       ),
@@ -401,7 +418,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
 
   /// 导入存档：支持 .zip（v3）与 .json（v1/v2 旧备份）。
   /// 解析预览 → iOS 弹层确认（含题库版本不匹配提示）→ 全量恢复用户状态（不动题库）。
-  Future<void> _importBackup() async {
+  Future<void> _importBackup(BuildContext anchor) async {
     try {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
@@ -414,11 +431,12 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
       final repo = await ref.read(quizRepositoryProvider);
       final preview = await repo.parseArchive(bytes);
       final mismatches = preview.bankMismatches;
-      if (!mounted) return;
-      final ok = await showIOSModalSheet<bool>(
+      if (!mounted || !anchor.mounted) return;
+      final ok = await showIOSPopover<bool>(
         context: context,
-        builder: (sheetCtx) {
-          final c = IOSColors.of(sheetCtx);
+        anchorContext: anchor,
+        builder: (popCtx, close) {
+          final c = IOSColors.of(popCtx);
           return Padding(
             padding: const EdgeInsets.all(IOSSpacing.s20),
             child: Column(
@@ -446,7 +464,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
                         label: '取消',
                         type: IOSButtonType.text,
                         expand: true,
-                        onPressed: () => Navigator.of(sheetCtx).pop(false),
+                        onPressed: () => close(false),
                       ),
                     ),
                     const SizedBox(width: IOSSpacing.s12),
@@ -455,7 +473,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
                         label: '导入并覆盖',
                         type: IOSButtonType.danger,
                         expand: true,
-                        onPressed: () => Navigator.of(sheetCtx).pop(true),
+                        onPressed: () => close(true),
                       ),
                     ),
                   ],
@@ -477,11 +495,12 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
     }
   }
 
-  void _showMemorizeModeInfo(IOSColorScheme colors) {
-    showIOSModalSheet<void>(
+  void _showMemorizeModeInfo(BuildContext anchor) {
+    showIOSPopover<void>(
       context: context,
-      builder: (sheetCtx) {
-        final c = IOSColors.of(sheetCtx);
+      anchorContext: anchor,
+      builder: (popCtx, close) {
+        final c = IOSColors.of(popCtx);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -500,7 +519,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
             IOSButton(
               expand: true,
               label: '知道了',
-              onPressed: () => Navigator.of(sheetCtx).pop(),
+              onPressed: () => close(null),
             ),
           ],
         );
@@ -508,13 +527,14 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
     );
   }
 
-  void _showHelp(IOSColorScheme colors) {
-    showIOSModalSheet<void>(
+  void _showHelp(BuildContext anchor) {
+    showIOSPopover<void>(
       context: context,
+      anchorContext: anchor,
       // P2-3：内容少，maxHeightFactor 从 0.82 降到 0.5，避免下方大片空白
       maxHeightFactor: 0.5,
-      builder: (sheetCtx) {
-        final c = IOSColors.of(sheetCtx);
+      builder: (popCtx, close) {
+        final c = IOSColors.of(popCtx);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -537,7 +557,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
             IOSButton(
               expand: true,
               label: '好的',
-              onPressed: () => Navigator.of(sheetCtx).pop(),
+              onPressed: () => close(null),
             ),
           ],
         );
@@ -571,12 +591,13 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
     );
   }
 
-  void _showFeedback(IOSColorScheme colors) {
-    showIOSModalSheet<void>(
+  void _showFeedback(BuildContext anchor) {
+    showIOSPopover<void>(
       context: context,
+      anchorContext: anchor,
       maxHeightFactor: 0.5,
-      builder: (sheetCtx) {
-        final c = IOSColors.of(sheetCtx);
+      builder: (popCtx, close) {
+        final c = IOSColors.of(popCtx);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -601,7 +622,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
             IOSButton(
               expand: true,
               label: '好的',
-              onPressed: () => Navigator.of(sheetCtx).pop(),
+              onPressed: () => close(null),
             ),
           ],
         );
@@ -609,12 +630,13 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
     );
   }
 
-  void _showAbout(IOSColorScheme colors) {
-    showIOSModalSheet<void>(
+  void _showAbout(BuildContext anchor) {
+    showIOSPopover<void>(
       context: context,
+      anchorContext: anchor,
       maxHeightFactor: 0.45,
-      builder: (sheetCtx) {
-        final c = IOSColors.of(sheetCtx);
+      builder: (popCtx, close) {
+        final c = IOSColors.of(popCtx);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -643,7 +665,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
             IOSButton(
               expand: true,
               label: '好的',
-              onPressed: () => Navigator.of(sheetCtx).pop(),
+              onPressed: () => close(null),
             ),
           ],
         );
@@ -700,20 +722,30 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
           title: '学习',
           items: [
             IOSListItem(
+              key: _examDateKey,
               title: '目标院校',
               subtitle: _goalSub,
               leading: _circleIcon(colors.primary, Icons.school_outlined),
               showChevron: true,
-              onTap: () => _pickExamDate(colors),
+              onTap: () {
+                final anchor = _examDateKey.currentContext;
+                if (anchor == null) return;
+                _pickExamDate(anchor);
+              },
             ),
             IOSListItem(
+              key: _dailyGoalKey,
               title: '每日目标',
               subtitle: _goal.enabled
                   ? '新题 ${_goal.dailyNew} · 复习 ${_goal.dailyReview} / 天'
                   : '未开启',
               leading: _circleIcon(colors.success, Icons.flag_outlined),
               showChevron: true,
-              onTap: () => _pickDailyGoal(colors),
+              onTap: () {
+                final anchor = _dailyGoalKey.currentContext;
+                if (anchor == null) return;
+                _pickDailyGoal(anchor);
+              },
             ),
           ],
         ),
@@ -724,11 +756,16 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
           title: '背题',
           items: [
             IOSListItem(
+              key: _memorizeModeKey,
               title: '背题模式',
               subtitle: '知识卡片 / 题目 双模式',
               leading: _circleIcon(colors.warning, Icons.style_outlined),
               showChevron: true,
-              onTap: () => _showMemorizeModeInfo(colors),
+              onTap: () {
+                final anchor = _memorizeModeKey.currentContext;
+                if (anchor == null) return;
+                _showMemorizeModeInfo(anchor);
+              },
             ),
             IOSListItem(
               title: '审题标记 🚩',
@@ -767,6 +804,7 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
           title: '外观',
           items: [
             IOSListItem(
+              key: _themeAnchorKey,
               title: '深色模式',
               subtitle: '跟随系统 / 手动',
               leading: _circleIcon(colors.primary, Icons.dark_mode_outlined),
@@ -780,7 +818,11 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
                       color: colors.text3, size: 20),
                 ],
               ),
-              onTap: () => _pickThemePreference(colors),
+              onTap: () {
+                final anchor = _themeAnchorKey.currentContext;
+                if (anchor == null) return;
+                _pickThemePreference(anchor);
+              },
             ),
             IOSListItem(
               title: '减少动效',
@@ -820,19 +862,18 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
               onTap: _exportBackup,
             ),
             IOSListItem(
+              key: _importKey,
               title: '导入备份',
               subtitle: '从 .zip / .json 存档恢复学习记录',
               leading: _circleIcon(colors.primary, Icons.file_download_outlined),
               showChevron: true,
-              onTap: _importBackup,
+              onTap: () {
+                final anchor = _importKey.currentContext;
+                if (anchor == null) return;
+                _importBackup(anchor);
+              },
             ),
-            IOSListItem(
-              title: '数据统计',
-              subtitle: '行为分析',
-              leading: _circleIcon(colors.warning, Icons.bar_chart_outlined),
-              showChevron: true,
-              onTap: () => showAppToast(context, '数据统计已迁移至「统计」页'),
-            ),
+            // 「数据统计」入口已移除：与「统计」Tab 功能重复（行为分析无独立价值）
           ],
         ),
         const SizedBox(height: IOSSpacing.s16),
@@ -842,23 +883,38 @@ class _SettingsV3PageState extends ConsumerState<SettingsV3Page> {
           title: '关于',
           items: [
             IOSListItem(
+              key: _helpKey,
               title: '使用帮助',
               leading: _circleIcon(colors.primary, Icons.help_outline),
               showChevron: true,
-              onTap: () => _showHelp(colors),
+              onTap: () {
+                final anchor = _helpKey.currentContext;
+                if (anchor == null) return;
+                _showHelp(anchor);
+              },
             ),
             IOSListItem(
+              key: _feedbackKey,
               title: '意见反馈',
               leading: _circleIcon(colors.warning, Icons.chat_outlined),
               showChevron: true,
-              onTap: () => _showFeedback(colors),
+              onTap: () {
+                final anchor = _feedbackKey.currentContext;
+                if (anchor == null) return;
+                _showFeedback(anchor);
+              },
             ),
             IOSListItem(
+              key: _aboutKey,
               title: '关于',
               subtitle: 'v$kArchiveAppVersion · iOS 风格',
               leading: _circleIcon(colors.success, Icons.info_outline),
               showChevron: true,
-              onTap: () => _showAbout(colors),
+              onTap: () {
+                final anchor = _aboutKey.currentContext;
+                if (anchor == null) return;
+                _showAbout(anchor);
+              },
             ),
           ],
         ),

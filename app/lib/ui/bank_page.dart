@@ -299,7 +299,8 @@ class _BankPageState extends ConsumerState<BankPage> {
     final colors = IOSColors.of(context);
     return IOSCard(
       padding: EdgeInsets.zero,
-      onTap: () => context.go('/bank/${widget.bankId}/chapters'),
+      // push：返回层级 = 书名页（与进入路径一致；go 会被声明式栈替换行为干扰）
+      onTap: () => context.push('/bank/${widget.bankId}/chapters'),
       child: _BankEntryRow(
         icon: Icons.account_tree_outlined,
         iconBg: colors.primaryBg,
@@ -521,14 +522,13 @@ class _ChapterTile extends StatelessWidget {
               Icon(Icons.description_outlined, size: 20, color: colors.text2),
               const SizedBox(width: IOSSpacing.s12),
               Expanded(
-                child: Hero(
-                  tag: 'chapter-title:$bankId:$chapter',
-                  child: Text(
-                    chapter,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: IOSTypography.body(color: colors.text),
-                  ),
+                // 不用 Hero：嵌套导航下与 ChapterOverviewPage AppBar 的同 tag
+                // Hero 同时挂载会导致 web 转场挂起（详见 chapter_overview_page）
+                child: Text(
+                  chapter,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: IOSTypography.body(color: colors.text),
                 ),
               ),
               Text('$total 题',
@@ -543,14 +543,11 @@ class _ChapterTile extends StatelessWidget {
       tilePadding: const EdgeInsets.symmetric(horizontal: IOSSpacing.s16, vertical: 0),
       childrenPadding: const EdgeInsets.only(left: IOSSpacing.s24),
       leading: Icon(Icons.description_outlined, size: 20, color: colors.text2),
-      title: Hero(
-        tag: 'chapter-title:$bankId:$chapter',
-        child: Text(
-          chapter,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: IOSTypography.body(color: colors.text),
-        ),
+      title: Text(
+        chapter,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: IOSTypography.body(color: colors.text),
       ),
       subtitle: Text(
         '共 $total 题 · 展开按基础/测试分类刷',

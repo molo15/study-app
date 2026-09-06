@@ -57,7 +57,7 @@ Future<T?> showIOSActionSheet<T>({
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.35),
     elevation: 0,
-    isScrollControlled: false,
+    isScrollControlled: true,
     builder: (ctx) => _IOSActionSheetView<T>(
       title: title,
       items: items,

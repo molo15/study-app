@@ -114,8 +114,14 @@ class _IOSToastViewState extends State<_IOSToastView>
                 child: Text(
                   widget.message,
                   textAlign: TextAlign.center,
-                  style: IOSTypography.subheadline(color: Colors.white)
-                      .copyWith(fontWeight: FontWeight.w500),
+                  style: IOSTypography.subheadline(color: Colors.white).copyWith(
+                    fontWeight: FontWeight.w500,
+                    // 防御：显式关闭文本装饰，避免 Overlay 半透明层上出现黄色双横线伪影（真机深浅色均曾复现）。
+                    decoration: TextDecoration.none,
+                    decorationColor: Colors.transparent,
+                    decorationStyle: TextDecorationStyle.solid,
+                    decorationThickness: 0,
+                  ),
                 ),
               ),
             ),

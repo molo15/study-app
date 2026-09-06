@@ -248,7 +248,7 @@ class _ThemePanelPageState extends ConsumerState<_ThemePanelPage> {
     return Scaffold(
       appBar: GlassAppBar(title: const Text('主题定制')),
       body: !_ready
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CupertinoActivityIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [

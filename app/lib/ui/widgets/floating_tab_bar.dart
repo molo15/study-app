@@ -62,6 +62,7 @@ class FloatingTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final layout = _LayoutInfo.of(context);
     final anim = IOSAnimations.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
     // expanded 隐藏 Tab Bar（桌面用侧边栏）
     if (layout.isExpanded) return const SizedBox.shrink();
@@ -96,7 +97,12 @@ class FloatingTabBar extends StatelessWidget {
               child: LiquidGlass(
                 variant: LiquidGlassVariant.regular,
                 borderRadius: BorderRadius.circular(IOSRadius.pill),
-                showShadow: true,
+                // 深色下两处处理：
+                // 1) 关闭投影——阴影画在半透明玻璃后面，会在胶囊边缘透出暗影；
+                // 2) 提高底色不透明度——玻璃过透时会把背后 FrostBackground
+                //    光斑/暗区的曲线边界模糊成「圆弧黑罩」，加底色后消除。
+                showShadow: !dark,
+                opacity: dark ? 0.88 : null,
                 padding: EdgeInsets.zero,
                 child: Row(
                   children: [

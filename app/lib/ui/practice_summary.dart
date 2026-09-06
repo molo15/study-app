@@ -20,6 +20,7 @@ class _SummaryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = IOSColors.of(context);
     final rate = total == 0 ? 0.0 : correct / total * 100;
     return Scaffold(
       appBar: AppBar(title: const Text('刷题完成')),
@@ -30,34 +31,25 @@ class _SummaryView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // 环形正确率
-              SizedBox(
-                width: 140,
-                height: 140,
-                child: Stack(
-                  fit: StackFit.expand,
+              // 环形正确率（V3 CircularRing：渐变描边 + 生长动画）
+              CircularRing(
+                progress: rate / 100,
+                size: 140,
+                strokeWidth: 12,
+                color: colors.primary,
+                trackColor: colors.fill2,
+                center: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    CircularProgressIndicator(
-                      value: rate / 100,
-                      strokeWidth: 12,
-                      backgroundColor:
-                          theme.colorScheme.surfaceContainerHighest,
-                    ),
-                    Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '${rate.toStringAsFixed(0)}%',
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                          Text('正确率', style: theme.textTheme.bodySmall),
-                        ],
+                    Text(
+                      '${rate.toStringAsFixed(0)}%',
+                      style: IOSTypography.headline(color: colors.text).copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colors.primary,
                       ),
                     ),
+                    Text('正确率',
+                        style: IOSTypography.footnote(color: colors.text2)),
                   ],
                 ),
               ),

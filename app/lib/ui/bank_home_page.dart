@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -68,7 +69,7 @@ class BankHomePageState extends ConsumerState<BankHomePage> {
   Widget build(BuildContext context) {
     final colors = IOSColors.of(context);
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+      return const Center(child: CupertinoActivityIndicator(radius: 13));
     }
     if (_error != null) {
       return Center(
@@ -191,7 +192,9 @@ class BankHomePageState extends ConsumerState<BankHomePage> {
                       subtitle: '${b.active} 题 · ${b.version}',
                       leading: _subjectAvatar(b),
                       showChevron: true,
-                      onTap: () => context.go('/bank/${b.bankId}/chapters'),
+                      // 进入正常题库页（重点题目/整本随机刷/章节列表/知识概览入口），
+                      // 与首页题库卡片一致；不要直跳章节知识概览列表
+                      onTap: () => context.go('/bank/${b.bankId}'),
                     ),
                 ],
               ),

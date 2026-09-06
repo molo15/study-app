@@ -24,6 +24,7 @@ import 'theme/ios_animations.dart';
 import 'theme/ios_tokens.dart';
 import 'widgets/ios_action_sheet.dart';
 import 'widgets/ios_button.dart';
+import 'widgets/circular_ring.dart';
 
 import 'theme_controller.dart';
 

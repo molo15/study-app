@@ -14,6 +14,11 @@ mixin _KnowledgeMixin on RepositoryMixinBase {
   }
 
   /// 某库章节知识概览
+  ///
+  /// 顺序修正：表无排序列，rowid=插入序，而幂等重导入（同主键 REPLACE）
+  /// 会给更新的章节分配新 rowid，导致「绪论」等被更新过的章沉到列表末尾。
+  /// 这里按章节分组元数据（教材顺序：上编→中编→下编）重排，
+  /// 未出现在分组中的章节保持相对顺序排在最后。
   Future<List<ChapterOverview>> chapterOverviews(String bankId) async {
     final rows = await _db.query(
       'chapter_overviews',
@@ -21,7 +26,7 @@ mixin _KnowledgeMixin on RepositoryMixinBase {
       whereArgs: [bankId],
       orderBy: 'rowid',
     );
-    return rows
+    final overviews = rows
         .map((r) => ChapterOverview(
               chapter: r['chapter'] as String,
               knowledgeCount: r['knowledge_count'] as int? ?? 0,
@@ -29,6 +34,30 @@ mixin _KnowledgeMixin on RepositoryMixinBase {
               summary: r['summary'] as String? ?? '',
             ))
         .toList();
+    try {
+      final raw = await setting('bank_${bankId}_groups');
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = const JsonDecoder().convert(raw) as List<dynamic>;
+        final order = <String, int>{};
+        var i = 0;
+        for (final g in decoded) {
+          final chapters =
+              (g['chapters'] as List<dynamic>? ?? const []).cast<String>();
+          for (final c in chapters) {
+            order[c] = i++;
+          }
+        }
+        final unknownBase = order.length;
+        overviews.sort((a, b) {
+          final ia = order[a.chapter] ?? unknownBase;
+          final ib = order[b.chapter] ?? unknownBase;
+          return ia - ib;
+        });
+      }
+    } catch (_) {
+      // 分组元数据缺失/损坏时退回 rowid 序
+    }
+    return overviews;
   }
 
   /// 某章节的知识点列表（概览页）

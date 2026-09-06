@@ -4,6 +4,7 @@
 /// 随机抽题（综合卷 150 分制），完成后自动进入考试页。
 library;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -143,10 +144,7 @@ class _CompositeLoadingPageState extends ConsumerState<CompositeLoadingPage>
                     ),
                   ),
                   const SizedBox(height: 32),
-                  const SizedBox(
-                    width: 220,
-                    child: LinearProgressIndicator(),
-                  ),
+                  const CupertinoActivityIndicator(radius: 18),
                   const SizedBox(height: 24),
                   Text(
                     '本次共 68 题 · 满分 150 分 · 限时 180 分钟',

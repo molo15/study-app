@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/quiz_repository.dart';
@@ -85,7 +86,7 @@ class _MockExamListPageState extends ConsumerState<MockExamListPage> {
         leading: const BackButton(color: IOSSystemColors.blue),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: CupertinoActivityIndicator(radius: 13))
           : _error != null
               ? _MockExamStateView(
                   icon: Icons.error_outline,

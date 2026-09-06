@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/quiz_repository.dart';
@@ -68,7 +69,7 @@ class _MemorizeHomePageState extends ConsumerState<MemorizeHomePage> {
 
   Widget _buildBody(ThemeData theme, Color accent) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: CupertinoActivityIndicator());
     }
 
     final ink2 = theme.colorScheme.onSurfaceVariant;

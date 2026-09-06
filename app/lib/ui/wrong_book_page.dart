@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/quiz_repository.dart';
@@ -101,7 +102,7 @@ class _WrongBookPageState extends ConsumerState<WrongBookPage> {
 
   Widget _buildBody(IOSColorScheme colors) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+      return const Center(child: CupertinoActivityIndicator(radius: 13));
     }
     if (_error != null) {
       return _ErrorView(

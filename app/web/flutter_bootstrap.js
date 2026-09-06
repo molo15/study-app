@@ -63,7 +63,32 @@ _flutter.loader.load({
 // The build fingerprint is injected into build/web/sw.js by tools/post_build_sw.py;
 // any sw.js change after a rebuild is detected and the app-shell cache is rebuilt.
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (err) {
-    console.warn('Service worker registration failed:', err);
-  });
+  // 开发防护：sw.js 的构建指纹 __BUILD_ID__ 由 tools/post_build_sw.py 在
+  // `flutter build web` 之后替换。`flutter run` 不会跑该后处理，此时注册 SW
+  // 会以固定缓存名缓存 main.dart.js，之后每次热重建都命中旧产物——
+  // 表现为「改代码不生效 / 白屏（flutter-view 不挂载）」。
+  // 检测到占位符即视为开发环境：注销旧 SW 并清空缓存，走纯网络加载。
+  fetch('sw.js', { cache: 'no-store' })
+    .then(function (r) { return r.text(); })
+    .then(function (src) {
+      if (src.indexOf('__BUILD_ID__') !== -1) {
+        if (navigator.serviceWorker.getRegistrations) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            regs.forEach(function (r) { r.unregister(); });
+          });
+        }
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) { caches.delete(k); });
+          });
+        }
+        return;
+      }
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (err) {
+        console.warn('Service worker registration failed:', err);
+      });
+    })
+    .catch(function (err) {
+      console.warn('Service worker pre-check failed:', err);
+    });
 }

@@ -7,6 +7,7 @@
 /// 支持浅色/深色自适应（通过 IOSColors 令牌）。
 library;
 
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -113,37 +114,75 @@ class LiquidGlass extends StatelessWidget {
         // 阴影移到 ClipRRect 外层：原 boxShadow 在此处会被外层圆角裁剪成
         // 左右两侧圆弧状块（底栏左右"圆弧填充"根因）
       ),
-      child: Stack(
-        children: [
-          // 内容层
-          Positioned.fill(child: child),
-          // 顶部高光渐变（40% 高度）
-          if (showHighlight)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: null,
-              child: IgnorePointer(
-                child: Container(
-                  height: 100,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.vertical(
-                      top: radius.topLeft,
-                    ),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        colors.glassHighlight,
-                        colors.glassHighlight.withValues(alpha: 0),
-                      ],
+      // 内容层约束自适应（弹层变灰罩根因修复）：
+      // Stack 只有全部子级均为 positioned 时按 constraints.biggest 取尺寸——
+      // ① 无界高度（Column(min)/滚动视图内）直接断言崩溃，弹层只剩遮罩；
+      // ② 松约束下取最大可用高度，弹层被撑满全屏。
+      // 故两轴均为紧约束（底栏/导航栏等固定尺寸场景，行为与旧版一致：填满）
+      // 之外的任一情况，内容层改为非 positioned 子级并保住紧约束轴的填充，
+      // 使 Stack 按内容自适应。
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wTight = constraints.maxWidth.isFinite &&
+              constraints.minWidth == constraints.maxWidth;
+          final hTight = constraints.maxHeight.isFinite &&
+              constraints.minHeight == constraints.maxHeight;
+          final fill = (wTight && hTight) ||
+              width != null ||
+              height != null ||
+              alignment != null;
+          final contentChild = (!fill && (wTight || hTight))
+              ? ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: wTight ? constraints.maxWidth : 0,
+                    minHeight: hTight ? constraints.maxHeight : 0,
+                  ),
+                  child: child,
+                )
+              : child;
+          return Stack(
+            children: [
+              if (fill) Positioned.fill(child: contentChild) else contentChild,
+              // 顶部高光渐变（40% 高度）
+              if (showHighlight)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: 100,
+                      decoration: BoxDecoration(
+                        // 高光层圆角按玻璃实际高度钳制（≤高度一半）：
+                        // pill 等大圆角(radius≈999)直接套在 100px 高光层上
+                        // 会被 RRect 等比缩放成横跨整条的巨大圆角，
+                        // 高光在胶囊两端被弧线"挖走"，露出深色底——
+                        // 即深色模式底栏的「圆弧黑罩」伪影。
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(
+                            math.min(
+                              radius.topLeft.x,
+                              constraints.maxHeight.isFinite
+                                  ? constraints.maxHeight / 2
+                                  : radius.topLeft.x,
+                            ),
+                          ),
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            colors.glassHighlight,
+                            colors.glassHighlight.withValues(alpha: 0),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     );
 

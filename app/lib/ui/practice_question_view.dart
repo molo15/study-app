@@ -305,7 +305,6 @@ class _OptionTileState extends State<_OptionTile>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final colors = IOSColors.of(context);
     final isChoice = widget.question.type == QuestionType.singleChoice ||
         widget.question.type == QuestionType.multiChoice ||
@@ -360,52 +359,58 @@ class _OptionTileState extends State<_OptionTile>
               width: borderColor == null ? 1 : 1.5,
             ),
           ),
-          child: Material(
-            // V3：内容纯白卡（无玻璃/阴影，克制原则）
-            color: fillColor ?? colors.card,
-            borderRadius: BorderRadius.circular(IOSRadius.md - 1),
-            child: ConstrainedBox(
+          // V3：GestureDetector + Container + Row，去除 Material/ListTile 的 InkWell 水波纹
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: Container(
+              // 内容纯白卡（无玻璃/阴影，克制原则）
+              decoration: BoxDecoration(
+                color: fillColor ?? colors.card,
+                borderRadius: BorderRadius.circular(IOSRadius.md - 1),
+              ),
               constraints: const BoxConstraints(minHeight: 52),
-              child: ListTile(
-                leading: isChoice
-                    ? Icon(
-                        widget.selected
-                            ? Icons.check_circle_outlined
-                            : Icons.circle_outlined,
-                        color: widget.selected
-                            ? (borderColor ?? colors.primary)
-                            : colors.text3,
-                      )
-                    : null,
-                title: Text(
-                  widget.question.type == QuestionType.trueFalse
-                      ? widget.option.text
-                      : '${widget.option.key}. ${widget.option.text}',
-                  style: TextStyle(
-                    fontWeight:
-                        widget.selected && !widget.submitted ? FontWeight.w600 : null,
-                  ),
-                ),
-                trailing: trailing == null
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (trailing == Icons.check_circle) ...[
-                            Text('正确',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                    color: borderColor, fontWeight: FontWeight.w700)),
-                            const SizedBox(width: 4),
-                          ] else if (trailing == Icons.cancel) ...[
-                            Text('错误',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                    color: borderColor, fontWeight: FontWeight.w700)),
-                            const SizedBox(width: 4),
-                          ],
-                          Icon(trailing, color: borderColor, size: 20),
-                        ],
+              padding: const EdgeInsets.symmetric(
+                  horizontal: IOSSpacing.s16, vertical: IOSSpacing.s12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (isChoice) ...[
+                    Icon(
+                      widget.selected
+                          ? Icons.check_circle_outlined
+                          : Icons.circle_outlined,
+                      color: widget.selected
+                          ? (borderColor ?? colors.primary)
+                          : colors.text3,
+                    ),
+                    const SizedBox(width: IOSSpacing.s12),
+                  ],
+                  Expanded(
+                    child: Text(
+                      widget.question.type == QuestionType.trueFalse
+                          ? widget.option.text
+                          : '${widget.option.key}. ${widget.option.text}',
+                      style: IOSTypography.callout(color: colors.text).copyWith(
+                        fontWeight: widget.selected && !widget.submitted
+                            ? FontWeight.w600
+                            : null,
                       ),
-                onTap: widget.onTap,
+                    ),
+                  ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: IOSSpacing.s8),
+                    if (trailing == Icons.check_circle)
+                      Text('正确',
+                          style: IOSTypography.footnote(color: borderColor ?? colors.text)
+                              .copyWith(fontWeight: FontWeight.w700))
+                    else if (trailing == Icons.cancel)
+                      Text('错误',
+                          style: IOSTypography.footnote(color: borderColor ?? colors.text)
+                              .copyWith(fontWeight: FontWeight.w700)),
+                    Icon(trailing, color: borderColor, size: 20),
+                  ],
+                ],
               ),
             ),
           ),
