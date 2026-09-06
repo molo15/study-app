@@ -27,6 +27,22 @@ import '../theme/ios_animations.dart';
 import '../theme/ios_tokens.dart';
 import 'liquid_glass.dart';
 
+/// 弹层文字防御作用域（Toast 黄线同类修复）：
+/// Overlay 半透明层上的 Text 若不显式关闭 decoration，会出现黄色双横线伪影，
+/// 且无字体回退时 web 端回退到被墙的默认字体。所有 sheet 内容统一包此作用域。
+Widget sheetTextScope(BuildContext context, IOSColorScheme colors, Widget child) {
+  return DefaultTextStyle(
+    style: IOSTypography.body(color: colors.text).copyWith(
+      decoration: TextDecoration.none,
+      decorationColor: Colors.transparent,
+      decorationStyle: TextDecorationStyle.solid,
+      decorationThickness: 0,
+      fontFamilyFallback: const ['NotoSansSC'],
+    ),
+    child: child,
+  );
+}
+
 /// 单个选项
 class IOSActionItem<T> {
   const IOSActionItem({
@@ -87,32 +103,37 @@ Future<T?> showIOSModalSheet<T>({
     isDismissible: barrierDismissible,
     builder: (ctx) {
       final mq = MediaQuery.of(ctx);
-      return SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            IOSSpacing.s12,
-            0,
-            IOSSpacing.s12,
-            MediaQuery.paddingOf(ctx).bottom > 0
-                ? IOSSpacing.s8
-                : IOSSpacing.s16,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(IOSRadius.md),
-            child: LiquidGlass(
-              variant: LiquidGlassVariant.regular,
+      final colors = IOSColors.of(ctx);
+      return sheetTextScope(
+        ctx,
+        colors,
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              IOSSpacing.s12,
+              0,
+              IOSSpacing.s12,
+              MediaQuery.paddingOf(ctx).bottom > 0
+                  ? IOSSpacing.s8
+                  : IOSSpacing.s16,
+            ),
+            child: ClipRRect(
               borderRadius: BorderRadius.circular(IOSRadius.md),
-              showShadow: true,
-              padding: EdgeInsets.zero,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: mq.size.height * maxHeightFactor,
-                ),
-                child: SingleChildScrollView(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: builder(ctx),
+              child: LiquidGlass(
+                variant: LiquidGlassVariant.regular,
+                borderRadius: BorderRadius.circular(IOSRadius.md),
+                showShadow: true,
+                padding: EdgeInsets.zero,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: mq.size.height * maxHeightFactor,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: builder(ctx),
+                    ),
                   ),
                 ),
               ),
@@ -142,16 +163,20 @@ class _IOSActionSheetView<T> extends StatelessWidget {
     final colors = IOSColors.of(context);
     final safeBottom = MediaQuery.paddingOf(context).bottom;
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          IOSSpacing.s12,
-          0,
-          IOSSpacing.s12,
-          safeBottom > 0 ? IOSSpacing.s8 : IOSSpacing.s16,
-        ),
-        child: Column(
+    // 文字防御作用域：同 showIOSModalSheet（Overlay 层黄线伪影 + 字体回退）
+    return sheetTextScope(
+      context,
+      colors,
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            IOSSpacing.s12,
+            0,
+            IOSSpacing.s12,
+            safeBottom > 0 ? IOSSpacing.s8 : IOSSpacing.s16,
+          ),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             // —— 选项分组 ——
@@ -214,7 +239,8 @@ class _IOSActionSheetView<T> extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
