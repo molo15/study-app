@@ -105,29 +105,45 @@ class _AnswerSheet extends StatelessWidget {
             const SizedBox(height: 12),
             // 按题型分区（仅展示本轮出现的题型）
             Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                children: [
-                  // B4 审查修复：按题型分组 staggered 入场（每分组延迟 70ms）
-                  for (final e in <QuestionType>[
-                    QuestionType.singleChoice,
-                    QuestionType.multiChoice,
-                    QuestionType.trueFalse,
-                    QuestionType.blank,
-                    QuestionType.shortAnswer,
-                  ].where((t) => queue.any((q) => q.type == t)).toList().indexed)
-                    _StaggerIn(
-                      index: e.$1,
-                      child: _TypeSection(
-                        type: e.$2,
-                        queue: queue,
-                        results: results,
-                        currentIndex: currentIndex,
-                        onJump: onJump,
-                      ),
-                    ),
-                ],
+              child: LayoutBuilder(
+                builder: (ctx, constraints) {
+                  // 无界高度（showIOSModalSheet 的 SingleChildScrollView 内，
+                  // 手机形态）：shrinkWrap 滚动容器若保留自身手势会抢占垂直
+                  // 拖拽，导致外层 SingleChildScrollView 滚不动 —— 安卓端
+                  // 「答题卡显示不完整且无法滑动」根因。此时内容由外层整体滚动。
+                  // 有界高度（平板/桌面浮层）：滚动容器自身滚动。
+                  final unbounded = constraints.maxHeight == double.infinity;
+                  return ListView(
+                    shrinkWrap: true,
+                    physics: unbounded
+                        ? const NeverScrollableScrollPhysics()
+                        : null,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    children: [
+                      // B4 审查修复：按题型分组 staggered 入场（每分组延迟 70ms）
+                      for (final e in <QuestionType>[
+                        QuestionType.singleChoice,
+                        QuestionType.multiChoice,
+                        QuestionType.trueFalse,
+                        QuestionType.blank,
+                        QuestionType.shortAnswer,
+                      ]
+                              .where((t) => queue.any((q) => q.type == t))
+                              .toList()
+                              .indexed)
+                        _StaggerIn(
+                          index: e.$1,
+                          child: _TypeSection(
+                            type: e.$2,
+                            queue: queue,
+                            results: results,
+                            currentIndex: currentIndex,
+                            onJump: onJump,
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
