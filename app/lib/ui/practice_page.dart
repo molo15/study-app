@@ -646,11 +646,19 @@ class _PracticePageState extends ConsumerState<PracticePage>
               borderRadius: isDesktop
                   ? BorderRadius.zero
                   : BorderRadius.circular(26),
-              child: _AnswerSheet(
-                queue: _queue,
-                results: _results,
-                currentIndex: _index < _queue.length ? _index : -1,
-                onJump: _jumpTo,
+              // 文字防御作用域：与手机分支 showIOSModalSheet 同源修复。
+              // showGeneralDialog 内容同样位于 Overlay 层，缺少 DefaultTextStyle
+              // 防御时 Text 会继承出黄色双横线伪影（iPad/桌面形态复现），
+              // 同时补 web 端字体回退。
+              child: sheetTextScope(
+                ctx,
+                IOSColors.of(ctx),
+                _AnswerSheet(
+                  queue: _queue,
+                  results: _results,
+                  currentIndex: _index < _queue.length ? _index : -1,
+                  onJump: _jumpTo,
+                ),
               ),
             ),
           ),
